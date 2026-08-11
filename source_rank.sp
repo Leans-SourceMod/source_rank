@@ -39,8 +39,8 @@ float  gv_PlayerScorePerScore                      = 0.1;
 
 int    gv_RankCount                                = 7;
 char   gv_RankNamesPath[PLATFORM_MAX_PATH]         = "addons/sourcemod/configs/source_rank.cfg";
-int    gv_RankThresholds[99];
-char   gv_RankNames[99][128];
+int    gv_RankThresholds[999];
+char   gv_RankNames[999][128];
 char   gv_Gamemode[64];
 
 int    gv_TimeStampSurvived;
