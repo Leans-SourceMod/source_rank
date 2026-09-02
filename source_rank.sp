@@ -13,6 +13,7 @@ public Plugin myinfo =
 float  gv_PlayersScores[MAXPLAYERS];
 int    gv_PlayerSpecialInfectedKilled[MAXPLAYERS];
 char   gv_PlayerRankNameCache[MAXPLAYERS][128];
+int    gv_PlayerRankIndexCache[MAXPLAYERS] = { -1, ... };
 int    gv_PlayerTokens[MAXPLAYERS];
 bool   gv_ShowRankEarning[MAXPLAYERS];
 
@@ -58,11 +59,13 @@ bool   gv_ObjectiveInCooldown  = false;
 float  gv_ObjectiveCooldown    = 5.0;
 int    gv_ServerWave           = 0;
 
-bool   gv_ShouldDebug          = false;
-bool   gv_ShouldDisplayMenu    = true;
-bool   gv_ShouldDisplayRank    = true;
-bool   gv_ShowScoreMVP         = true;
-bool   gv_ShowInfectedKillsMVP = false;
+bool   gv_ShouldDebug            = false;
+bool   gv_ShouldDisplayMenu      = true;
+bool   gv_ShouldDisplayRank      = true;
+bool   gv_ShouldAnnounceRankUp   = true;
+bool   gv_ShouldAnnounceRankDown = true;
+bool   gv_ShowScoreMVP           = true;
+bool   gv_ShowInfectedKillsMVP   = false;
 
 char   gv_DatabaseConfig[128]  = "sourcerank";
 
@@ -93,6 +96,8 @@ ConVar gc_ShouldDebug;
 ConVar gc_ShouldDisplayMenu;
 ConVar gc_DatabaseConfig;
 ConVar gc_ShouldDisplayRank;
+ConVar gc_ShouldAnnounceRankUp;
+ConVar gc_ShouldAnnounceRankDown;
 ConVar gc_ShowScoreMVP;
 ConVar gc_ShowInfectedKillsMVP;
 
@@ -172,6 +177,12 @@ void   ReadVariables()
 
     gv_ShouldDisplayRank = gc_ShouldDisplayRank.BoolValue;
     PrintToServer("[SourceRank] Should display rank login and disconnections: %b", gv_ShouldDisplayRank);
+
+    gv_ShouldAnnounceRankUp = gc_ShouldAnnounceRankUp.BoolValue;
+    PrintToServer("[SourceRank] Should announce rank up: %b", gv_ShouldAnnounceRankUp);
+
+    gv_ShouldAnnounceRankDown = gc_ShouldAnnounceRankDown.BoolValue;
+    PrintToServer("[SourceRank] Should announce rank down: %b", gv_ShouldAnnounceRankDown);
 
     gv_ShowScoreMVP = gc_ShowScoreMVP.BoolValue;
     PrintToServer("[SourceRank] Show score MVP: %b", gv_ShowScoreMVP);
@@ -667,6 +678,26 @@ public void OnPluginStart()
         true,
         1.0);
 
+    gc_ShouldAnnounceRankUp = CreateConVar(
+        "rankShouldAnnounceRankUp",
+        "1",
+        "Should broadcast a chat message to everyone when a player ranks up",
+        FCVAR_NONE,
+        true,
+        0.0,
+        true,
+        1.0);
+
+    gc_ShouldAnnounceRankDown = CreateConVar(
+        "rankShouldAnnounceRankDown",
+        "1",
+        "Should broadcast a chat message to everyone when a player ranks down",
+        FCVAR_NONE,
+        true,
+        0.0,
+        true,
+        1.0);
+
     gc_ShowScoreMVP = CreateConVar(
         "rankShowScoreMVP",
         "1",
@@ -800,7 +831,7 @@ void DisplayRankLogin_Callback(
     {
         while (SQL_FetchRow(results))
         {
-            char name[64];
+            char name[MAX_NAME_LENGTH];
             GetClientName(client, name, sizeof(name));
 
             char rank[128];
@@ -809,7 +840,8 @@ void DisplayRankLogin_Callback(
             char rankName[128];
             GetRankNameFromRank(StringToInt(rank), rankName, sizeof(rankName));
 
-            gv_PlayerRankNameCache[client] = rankName;
+            gv_PlayerRankNameCache[client]  = rankName;
+            gv_PlayerRankIndexCache[client] = GetRankIndexFromRank(StringToInt(rank));
         }
     }
 }
@@ -1505,16 +1537,18 @@ public void OnPlayerSpawn(Event event, const char[] name, bool dontBroadcast)
 
 public bool OnClientConnect(int client, char[] rejectmsg, int maxlen)
 {
-    gv_IsDeadPlayer[client]    = true;
-    gv_PlayerTokens[client]    = 0;
-    gv_ShowRankEarning[client] = false;
+    gv_IsDeadPlayer[client]         = true;
+    gv_PlayerTokens[client]         = 0;
+    gv_ShowRankEarning[client]      = false;
+    gv_PlayerRankIndexCache[client] = -1;
 
     return true;
 }
 
 public void OnClientDisconnect(int client)
 {
-    gv_IsDeadPlayer[client] = false;
+    gv_IsDeadPlayer[client]         = false;
+    gv_PlayerRankIndexCache[client] = -1;
 }
 
 public void OnObjectiveStart(Event event, const char[] name, bool dontBroadcast)
@@ -1995,6 +2029,83 @@ void GetRankNameFromRank(int rank, char[] output, int maxlen)
     strcopy(output, maxlen, "Unranked");
 }
 
+// Returns -1 when the rank value is below every configured threshold (unranked)
+int GetRankIndexFromRank(int rank)
+{
+    for (int i = gv_RankCount - 1; i >= 0; i--)
+    {
+        if (rank >= gv_RankThresholds[i])
+            return i;
+    }
+
+    return -1;
+}
+
+// Warns the server when a player climbs into a new, higher rank tier
+void CheckRankUp(int client, int previousRankIndex, int newRankIndex, const char[] newRankName)
+{
+    if (!gv_ShouldAnnounceRankUp) return;
+    if (previousRankIndex == -1) return;
+    if (newRankIndex <= previousRankIndex) return;
+    if (!IsValidClient(client)) return;
+
+    ScheduleRankChangeAnnounce(client, newRankName, true);
+
+    if (gv_ShouldDebug)
+        PrintToServer("[SourceRank] [CheckRankUp] %d ranked up from index %d to %d (%s)", client, previousRankIndex, newRankIndex, newRankName);
+}
+
+// Warns the server when a player drops into a new, lower rank tier
+void CheckRankDown(int client, int previousRankIndex, int newRankIndex, const char[] newRankName)
+{
+    if (!gv_ShouldAnnounceRankDown) return;
+    if (previousRankIndex == -1) return;
+    if (newRankIndex >= previousRankIndex) return;
+    if (!IsValidClient(client)) return;
+
+    ScheduleRankChangeAnnounce(client, newRankName, false);
+
+    if (gv_ShouldDebug)
+        PrintToServer("[SourceRank] [CheckRankDown] %d ranked down from index %d to %d (%s)", client, previousRankIndex, newRankIndex, newRankName);
+}
+
+// Delays the rank change chat message by 1s so it doesn't overlap the MVP announcement
+void ScheduleRankChangeAnnounce(int client, const char[] rankName, bool rankedUp)
+{
+    DataPack pack = new DataPack();
+    pack.WriteCell(GetClientUserId(client));
+    pack.WriteString(rankName);
+    pack.WriteCell(rankedUp);
+
+    CreateTimer(1.0, Timer_AnnounceRankChange, pack);
+}
+
+public Action Timer_AnnounceRankChange(Handle timer, any data)
+{
+    DataPack pack = view_as<DataPack>(data);
+    pack.Reset();
+
+    int  userid = pack.ReadCell();
+    char rankName[128];
+    pack.ReadString(rankName, sizeof(rankName));
+    bool rankedUp = view_as<bool>(pack.ReadCell());
+
+    delete pack;
+
+    int client = GetClientOfUserId(userid);
+    if (!IsValidClient(client)) return Plugin_Stop;
+
+    char name[MAX_NAME_LENGTH];
+    GetClientName(client, name, sizeof(name));
+
+    if (rankedUp)
+        PrintToChatAll("%s promoted to %s!", name, rankName);
+    else
+        PrintToChatAll("%s demoted to %s!", name, rankName);
+
+    return Plugin_Stop;
+}
+
 stock void UploadMMR(int client, float mmrfloat)
 {
     int mmr = RoundToNearest(mmrfloat);
@@ -2099,7 +2210,12 @@ stock void ShowRankBalance_Callback(
             char rankName[128];
             GetRankNameFromRank(StringToInt(rank), rankName, sizeof(rankName));
 
-            gv_PlayerRankNameCache[client] = rankName;
+            int newRankIndex = GetRankIndexFromRank(StringToInt(rank));
+            CheckRankUp(client, gv_PlayerRankIndexCache[client], newRankIndex, rankName);
+            CheckRankDown(client, gv_PlayerRankIndexCache[client], newRankIndex, rankName);
+
+            gv_PlayerRankNameCache[client]  = rankName;
+            gv_PlayerRankIndexCache[client] = newRankIndex;
 
             if (gv_ShowRankEarning[client])
                 PrintToChat(client, "[SourceRank] Balance: %s MMR | Rank: %s", rank, rankName);
