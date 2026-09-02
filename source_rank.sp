@@ -303,7 +303,6 @@ void ReadConfigs()
 
     if (StrEqual("left4dead2", game))
     {
-        // Reset seguro
         SafeUnhook("player_team", OnPlayerChangeTeam, EventHookMode_Post, gvf_Hooked_PlayerTeam);
         SafeUnhook("player_incapacitated", OnPlayerIncapacitated, EventHookMode_Post, gvf_Hooked_PlayerIncapacitated);
         SafeUnhook("revive_success", OnPlayerRevive, EventHookMode_Post, gvf_Hooked_PlayerRevive);
@@ -1884,13 +1883,13 @@ stock void ShowMVPsAndUploadMMR()
         UploadMMR(client, gv_PlayersScores[client]);
     }
 
-    if (gv_ShowScoreMVP && IsValidClient(survivorsMVP[0]))
+    if (gv_ShowScoreMVP && IsValidClient(survivorsMVP[0]) && gv_PlayersScores[survivorsMVP[0]] > 0.0)
     {
         PrintToChatAll("MVP:");
         for (int i = 0; i < MVP_COUNT; i++)
         {
             int client = survivorsMVP[i];
-            if (IsValidClient(client))
+            if (IsValidClient(client) && gv_PlayersScores[client] > 0.0)
             {
                 char clientUsername[128];
                 GetClientName(client, clientUsername, sizeof(clientUsername));
@@ -2080,7 +2079,7 @@ void ScheduleRankChangeAnnounce(int client, const char[] rankName, bool rankedUp
     pack.WriteString(rankName);
     pack.WriteCell(rankedUp);
 
-    CreateTimer(1.0, Timer_AnnounceRankChange, pack);
+    CreateTimer(3.5, Timer_AnnounceRankChange, pack);
 }
 
 public Action Timer_AnnounceRankChange(Handle timer, any data)
