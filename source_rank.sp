@@ -1884,7 +1884,7 @@ stock void ShowMVPsAndUploadMMR()
         UploadMMR(client, gv_PlayersScores[client]);
     }
 
-    if (gv_ShowScoreMVP)
+    if (gv_ShowScoreMVP && IsValidClient(survivorsMVP[0]))
     {
         PrintToChatAll("MVP:");
         for (int i = 0; i < MVP_COUNT; i++)
@@ -1930,15 +1930,18 @@ stock void ShowInfectedKillsMVP()
         }
     }
 
-    PrintToChatAll("Infected Kills MVP:");
-    for (int i = 0; i < MVP_COUNT; i++)
+    if (IsValidClient(topPlayers[0]) && gv_PlayerSpecialInfectedKilled[topPlayers[0]] > 0)
     {
-        int client = topPlayers[i];
-        if (IsValidClient(client) && gv_PlayerSpecialInfectedKilled[client] > 0)
+        PrintToChatAll("Infected Kills MVP:");
+        for (int i = 0; i < MVP_COUNT; i++)
         {
-            char clientUsername[128];
-            GetClientName(client, clientUsername, sizeof(clientUsername));
-            PrintToChatAll("[%d] %s: %d Kills", i + 1, clientUsername, gv_PlayerSpecialInfectedKilled[client]);
+            int client = topPlayers[i];
+            if (IsValidClient(client) && gv_PlayerSpecialInfectedKilled[client] > 0)
+            {
+                char clientUsername[128];
+                GetClientName(client, clientUsername, sizeof(clientUsername));
+                PrintToChatAll("[%d] %s: %d Kills", i + 1, clientUsername, gv_PlayerSpecialInfectedKilled[client]);
+            }
         }
     }
 }
