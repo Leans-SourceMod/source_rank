@@ -66,6 +66,7 @@ bool   gv_ShouldAnnounceRankUp   = true;
 bool   gv_ShouldAnnounceRankDown = true;
 bool   gv_ShowScoreMVP           = true;
 bool   gv_ShowInfectedKillsMVP   = false;
+float  gv_RankChangeAnnounceDelay = 3.5;
 
 char   gv_DatabaseConfig[128]  = "sourcerank";
 
@@ -100,6 +101,7 @@ ConVar gc_ShouldAnnounceRankUp;
 ConVar gc_ShouldAnnounceRankDown;
 ConVar gc_ShowScoreMVP;
 ConVar gc_ShowInfectedKillsMVP;
+ConVar gc_RankChangeAnnounceDelay;
 
 void   ReadVariables()
 {
@@ -189,6 +191,9 @@ void   ReadVariables()
 
     gv_ShowInfectedKillsMVP = gc_ShowInfectedKillsMVP.BoolValue;
     PrintToServer("[SourceRank] Show infected kills MVP: %b", gv_ShowInfectedKillsMVP);
+
+    gv_RankChangeAnnounceDelay = gc_RankChangeAnnounceDelay.FloatValue;
+    PrintToServer("[SourceRank] Rank change announce delay: %f", gv_RankChangeAnnounceDelay);
 }
 
 bool gvf_Hooked_PlayerTeam                   = false;
@@ -716,6 +721,14 @@ public void OnPluginStart()
         0.0,
         true,
         1.0);
+
+    gc_RankChangeAnnounceDelay = CreateConVar(
+        "rankChangeAnnounceDelay",
+        "3.5",
+        "Delay in seconds before showing the rank promoted/demoted chat message, so it doesn't overlap the MVP announcement",
+        FCVAR_NONE,
+        true,
+        0.0);
 
     ReadVariables();
     ReadConfigs();
@@ -2079,7 +2092,7 @@ void ScheduleRankChangeAnnounce(int client, const char[] rankName, bool rankedUp
     pack.WriteString(rankName);
     pack.WriteCell(rankedUp);
 
-    CreateTimer(3.5, Timer_AnnounceRankChange, pack);
+    CreateTimer(gv_RankChangeAnnounceDelay, Timer_AnnounceRankChange, pack);
 }
 
 public Action Timer_AnnounceRankChange(Handle timer, any data)
