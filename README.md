@@ -58,6 +58,10 @@ Creates a ranking system that works across multiple servers.
 - > Score earned per wave survived [No More Room in Hell Only]
 - rankPlayerScorePerScore
 - > Ingame score converted to MMR [No More Room in Hell Only]
+- rankPlayerScoreLosePerFriendlyKill
+- > Score lost for killing a teammate (friendly fire) [No More Room in Hell Only]
+- rankPlayerScoreLosePerDeath
+- > Score lost on death [No More Room in Hell Only]
 - rankCount
 - > Number of ranks
 - rankDatabaseConfig

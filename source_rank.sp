@@ -37,6 +37,8 @@ float  gv_PlayerScoreScavengeGascanInfectedLose    = 0.4;
 float  gv_PlayerScoreObjectiveComplete             = 1.0;
 float  gv_PlayerScoreWaveSurvived                  = 1.0;
 float  gv_PlayerScorePerScore                      = 0.1;
+float  gv_PlayerScoreLosePerFriendlyKill           = 5.0;
+float  gv_PlayerScoreLosePerDeath                  = 3.0;
 
 int    gv_RankCount                                = 7;
 char   gv_RankNamesPath[PLATFORM_MAX_PATH]         = "addons/sourcemod/configs/source_rank.cfg";
@@ -91,6 +93,8 @@ ConVar gc_PlayerScoreScavengeGascanInfectedLose;
 ConVar gc_PlayerScoreObjectiveComplete;
 ConVar gc_PlayerScoreWaveSurvived;
 ConVar gc_PlayerScorePerScore;
+ConVar gc_PlayerScoreLosePerFriendlyKill;
+ConVar gc_PlayerScoreLosePerDeath;
 ConVar gc_RankCount;
 ConVar gc_RankNamesPath;
 ConVar gc_ShouldDebug;
@@ -161,6 +165,12 @@ void   ReadVariables()
 
     gv_PlayerScorePerScore = gc_PlayerScorePerScore.FloatValue;
     PrintToServer("[SourceRank] Player score per score: %f", gv_PlayerScorePerScore);
+
+    gv_PlayerScoreLosePerFriendlyKill = gc_PlayerScoreLosePerFriendlyKill.FloatValue;
+    PrintToServer("[SourceRank] Player score lose per friendly kill: %f", gv_PlayerScoreLosePerFriendlyKill);
+
+    gv_PlayerScoreLosePerDeath = gc_PlayerScoreLosePerDeath.FloatValue;
+    PrintToServer("[SourceRank] Player score lose per death: %f", gv_PlayerScoreLosePerDeath);
 
     gv_RankCount = gc_RankCount.IntValue;
     PrintToServer("[SourceRank] Rank count: %d", gv_RankCount);
@@ -636,6 +646,26 @@ public void OnPluginStart()
         "rankPlayerScorePerScore",
         "0.1",
         "Ingame score converted to mmr",
+        FCVAR_NONE,
+        true,
+        0.0,
+        false,
+        0.0);
+
+    gc_PlayerScoreLosePerFriendlyKill = CreateConVar(
+        "rankPlayerScoreLosePerFriendlyKill",
+        "5.0",
+        "Score lost for killing a teammate (friendly fire)",
+        FCVAR_NONE,
+        true,
+        0.0,
+        false,
+        0.0);
+
+    gc_PlayerScoreLosePerDeath = CreateConVar(
+        "rankPlayerScoreLosePerDeath",
+        "3.0",
+        "Score lost on death",
         FCVAR_NONE,
         true,
         0.0,
@@ -1505,6 +1535,33 @@ public void OnPlayerDie(Event event, const char[] name, bool dontBroadcast)
     {
         gv_PlayerTokens[client]--;
         return;
+    }
+
+    gv_PlayersScores[client] -= gv_PlayerScoreLosePerDeath;
+
+    if (gv_ShowRankEarning[client])
+        PrintToChat(client, "[SourceRank] -%.2f MMR (Death)", gv_PlayerScoreLosePerDeath);
+
+    if (gv_ShouldDebug)
+        PrintToServer("[SourceRank] [OnPlayerDie] %d died and lost: %f MMR, total: %f", client, gv_PlayerScoreLosePerDeath, gv_PlayersScores[client]);
+
+    int clientAttacker = GetClientOfUserId(event.GetInt("attacker"));
+
+    if (IsValidClient(clientAttacker) && clientAttacker != client)
+    {
+        gv_PlayersScores[clientAttacker] -= gv_PlayerScoreLosePerFriendlyKill;
+
+        char attackerName[32];
+        char victimName[32];
+        GetClientName(clientAttacker, attackerName, sizeof(attackerName));
+        GetClientName(client, victimName, sizeof(victimName));
+        PrintToChatAll("[SourceRank] %s killed %s (Friendly Kill)", attackerName, victimName);
+
+        if (gv_ShowRankEarning[clientAttacker])
+            PrintToChat(clientAttacker, "[SourceRank] -%.2f MMR (Friendly Kill)", gv_PlayerScoreLosePerFriendlyKill);
+
+        if (gv_ShouldDebug)
+            PrintToServer("[SourceRank] [OnPlayerDie] %d killed teammate %d and lost: %f MMR, total: %f", clientAttacker, client, gv_PlayerScoreLosePerFriendlyKill, gv_PlayersScores[clientAttacker]);
     }
 
     gv_LastPlayerScore[client] = GetClientFrags(client);
