@@ -4,10 +4,10 @@
 public Plugin myinfo =
 {
     name        = "Source Rank",
-    author      = "LeandroTheDev",
+    author      = "LeansBoboDev",
     description = "Player rank system",
     version     = "2.5",
-    url         = "https://github.com/LeandroTheDev/source_rank"
+    url         = "https://github.com/LeansBoboDev/source_rank"
 };
 
 float  gv_PlayersScores[MAXPLAYERS];
