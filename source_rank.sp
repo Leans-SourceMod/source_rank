@@ -763,7 +763,7 @@ public void OnPluginStart()
     ReadVariables();
     ReadConfigs();
 
-    RegConsoleCmd("rankreload", CommandReload, "Reload Rank");
+    RegConsoleCmd("sourcerankreload", CommandReload, "Reload Rank");
     RegConsoleCmd("rank", CommandViewRank, "View your rank");
     RegConsoleCmd("showRankEarning", CommandToggleRankEarning, "Toggle showing rank earning in chat");
 
@@ -1869,7 +1869,7 @@ public Action CommandReload(int client, int args)
 {
     if (client != 0 && !IsValidClient(client))
         return Plugin_Stop;
-    if (client != 0 && !CheckCommandAccess(client, "sm_rankreload", ADMFLAG_CONFIG))
+    if (client != 0 && !CheckCommandAccess(client, "sm_sourcerankreload", ADMFLAG_CONFIG))
     {
         PrintToChat(client, "[ERROR] Only admins can use this command.");
         return Plugin_Stop;

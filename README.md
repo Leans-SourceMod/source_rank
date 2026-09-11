@@ -2,6 +2,7 @@
 Creates a ranking system that works across multiple servers.
 
 !rank, to view your rank
+!sourcerankreload, when you change any cvar to reload configurations
 
 ## Features
 - On round end receive MMR or lose based on your gameplay
