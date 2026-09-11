@@ -47,7 +47,7 @@ char   gv_RankNames[999][128];
 char   gv_Gamemode[64];
 
 int    gv_TimeStampSurvived;
-Handle gv_TimeStampSurvivedTimer = INVALID_HANDLE;
+Handle gv_TimeStampSurvivedTimer      = INVALID_HANDLE;
 
 int    gv_Mutation15Round             = 0;
 int    gv_Mutation15Team1SurvivalTime = 0;
@@ -56,21 +56,21 @@ int    gv_Mutation15Team1Wins         = 0;
 int    gv_Mutation15Team2Wins         = 0;
 int    gv_LastPlayerScore[MAXPLAYERS];
 int    gv_IsDeadPlayer[MAXPLAYERS];
-int    gv_ObjectivesCompleted  = 0;
-bool   gv_ObjectiveInCooldown  = false;
-float  gv_ObjectiveCooldown    = 5.0;
-int    gv_ServerWave           = 0;
+int    gv_ObjectivesCompleted     = 0;
+bool   gv_ObjectiveInCooldown     = false;
+float  gv_ObjectiveCooldown       = 5.0;
+int    gv_ServerWave              = 0;
 
-bool   gv_ShouldDebug            = false;
-bool   gv_ShouldDisplayMenu      = true;
-bool   gv_ShouldDisplayRank      = true;
-bool   gv_ShouldAnnounceRankUp   = true;
-bool   gv_ShouldAnnounceRankDown = true;
-bool   gv_ShowScoreMVP           = true;
-bool   gv_ShowInfectedKillsMVP   = false;
+bool   gv_ShouldDebug             = false;
+bool   gv_ShouldDisplayMenu       = true;
+bool   gv_ShouldDisplayRank       = true;
+bool   gv_ShouldAnnounceRankUp    = true;
+bool   gv_ShouldAnnounceRankDown  = true;
+bool   gv_ShowScoreMVP            = true;
+bool   gv_ShowInfectedKillsMVP    = false;
 float  gv_RankChangeAnnounceDelay = 3.5;
 
-char   gv_DatabaseConfig[128]  = "sourcerank";
+char   gv_DatabaseConfig[128]     = "sourcerank";
 
 #define MVP_COUNT 3
 
@@ -780,9 +780,19 @@ public void OnMapStart()
     gv_Mutation15Team2Wins         = 0;
 }
 
+public void OnMapEnd()
+{
+    for (int i = 0; i < MAXPLAYERS; i++)
+    {
+        gv_PlayerTokens[i] = 0;
+    }
+}
+
 //
 // #region Events
 //
+
+//#region Chat
 public Action CP_OnChatMessage(int& author, ArrayList recipients, char[] flagstring, char[] name, char[] message, bool& processcolors, bool& removecolors)
 {
     if (!IsClientInGame(author))
@@ -887,7 +897,9 @@ void DisplayRankLogin_Callback(
         }
     }
 }
+//#endregion Chat
 
+//#region L4D2
 public void RoundStartVersus(Event event, const char[] name, bool dontBroadcast)
 {
     PrintToServer("[SourceRank] Round start");
@@ -1518,11 +1530,13 @@ public OnServerExitHibernation()
     for (int i = 0; i < MAXPLAYERS; i++)
     {
         gv_LastPlayerScore[i] = 0;
-        gv_IsDeadPlayer[i]    = false;
+        gv_IsDeadPlayer[i]    = true;
     }
     gv_ObjectivesCompleted = 0;
 }
+//#endregion L4D2
 
+//#region NMRIH Generic
 public void OnPlayerDie(Event event, const char[] name, bool dontBroadcast)
 {
     int userid = event.GetInt("userid");
@@ -1582,13 +1596,6 @@ public void OnPlayerDie(Event event, const char[] name, bool dontBroadcast)
     ShowMVPsAndUploadMMR();
 }
 
-public void OnPlayerReceiveToken(Event event, const char[] name, bool dontBroadcast)
-{
-    int client = event.GetInt("player_id");
-    if (client > 0)
-        gv_PlayerTokens[client] = event.GetInt("tokens");
-}
-
 public void OnPlayerSpawn(Event event, const char[] name, bool dontBroadcast)
 {
     int userid = event.GetInt("userid");
@@ -1597,11 +1604,21 @@ public void OnPlayerSpawn(Event event, const char[] name, bool dontBroadcast)
     if (client == 0)
         return;
 
-    gv_IsDeadPlayer[client] = false;
-    gv_PlayerTokens[client] = 0;
     PrintToServer("[SourceRank-OnPlayerSpawn] Player spawned %d", userid);
 
+    CreateTimer(1.0, Timer_PlayerSpawnAlive, userid);
+
     RegisterPlayer(client);
+}
+
+public Action Timer_PlayerSpawnAlive(Handle timer, any userid)
+{
+    int client = GetClientOfUserId(userid);
+    if (client == 0 || !IsPlayerAlive(client))
+        return Plugin_Stop;
+
+    gv_IsDeadPlayer[client] = false;
+    return Plugin_Stop;
 }
 
 public bool OnClientConnect(int client, char[] rejectmsg, int maxlen)
@@ -1616,10 +1633,12 @@ public bool OnClientConnect(int client, char[] rejectmsg, int maxlen)
 
 public void OnClientDisconnect(int client)
 {
-    gv_IsDeadPlayer[client]         = false;
+    gv_IsDeadPlayer[client]         = true;
     gv_PlayerRankIndexCache[client] = -1;
 }
+//#endregion NMRIH Generic
 
+//#region NMRIH Objective
 public void OnObjectiveStart(Event event, const char[] name, bool dontBroadcast)
 {
     int  objectiveId = event.GetInt("id");
@@ -1762,9 +1781,9 @@ public void OnObjectiveExtractionComplete(Event event, const char[] name, bool d
 
     ShowMVPsAndUploadMMR();
 }
-//#endregion Objective
+//#endregion NMRIH Objective
 
-//#region Survival
+//#region NMRIH Survival
 public void OnSurvivalWaveStart(Event event, const char[] name, bool dontBroadcast)
 {
     if (gv_ServerWave > 0)
@@ -1856,7 +1875,14 @@ public void OnSurvivalExtractionBegin(Event event, const char[] name, bool dontB
 {
     OnSurvivalWaveFinish();
 }
-//#endregion Survival
+
+public void OnPlayerReceiveToken(Event event, const char[] name, bool dontBroadcast)
+{
+    int client = event.GetInt("player_id");
+    if (client > 0)
+        gv_PlayerTokens[client] = event.GetInt("tokens");
+}
+//#endregion NMRIH Survival
 
 //
 // #endregion Events
