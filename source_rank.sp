@@ -1786,24 +1786,27 @@ public void OnObjectiveExtractionComplete(Event event, const char[] name, bool d
 //#region NMRIH Survival
 public void OnSurvivalWaveStart(Event event, const char[] name, bool dontBroadcast)
 {
+    bool isSupply = event.GetBool("resupply");
+
     if (gv_ServerWave > 0)
     {
         OnSurvivalWaveFinish();
     }
+    else
+    {
+        int onlinePlayers[MAXPLAYERS];
+        GetOnlinePlayers(onlinePlayers, sizeof(onlinePlayers));
+        for (int i = 0; i < MAXPLAYERS; i++)
+        {
+            int client = onlinePlayers[i];
+            if (client == 0) break;
+            gv_LastPlayerScore[client] = 0;
+        }
+    }
 
-    bool isSupply = event.GetBool("resupply");
     if (!isSupply)
     {
         gv_ServerWave++;
-    }
-
-    int onlinePlayers[MAXPLAYERS];
-    GetOnlinePlayers(onlinePlayers, sizeof(onlinePlayers));
-    for (int i = 0; i < MAXPLAYERS; i++)
-    {
-        int client = onlinePlayers[i];
-        if (client == 0) break;
-        gv_LastPlayerScore[onlinePlayers[i]] = 0;
     }
 
     PrintToServer("[SourceRank-OnSurvivalWaveStart] Wave %d Started, supply: %b", gv_ServerWave, isSupply);
