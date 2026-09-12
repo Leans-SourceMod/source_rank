@@ -59,6 +59,7 @@ int    gv_IsDeadPlayer[MAXPLAYERS];
 int    gv_ObjectivesCompleted     = 0;
 bool   gv_ObjectiveInCooldown     = false;
 float  gv_ObjectiveCooldown       = 5.0;
+ArrayList gv_CompletedObjectiveIds = null;
 int    gv_ServerWave              = 0;
 
 bool   gv_ShouldDebug             = false;
@@ -442,6 +443,7 @@ void SafeUnhook(const char[] event, EventHook callback, EventHookMode mode, bool
 
 public void OnPluginStart()
 {
+    gv_CompletedObjectiveIds = new ArrayList();
     gc_ShouldDebug = CreateConVar(
         "rankShouldDebug",
         "0",
@@ -1533,6 +1535,7 @@ public OnServerExitHibernation()
         gv_IsDeadPlayer[i]    = true;
     }
     gv_ObjectivesCompleted = 0;
+    gv_CompletedObjectiveIds.Clear();
 }
 //#endregion L4D2
 
@@ -1666,6 +1669,12 @@ public void OnObjectiveComplete(Event event, const char[] name, bool dontBroadca
         return;
     }
 
+    if (gv_CompletedObjectiveIds.FindValue(objectiveId) != -1)
+    {
+        PrintToServer("[SourceRank-OnObjectiveComplete] Objective %d already rewarded this round, ignoring...", objectiveId);
+        return;
+    }
+
     if (gv_ObjectiveInCooldown)
     {
         PrintToServer("[SourceRank-OnObjectiveComplete] WARNING: Objective complete event called, but the 'objectiveInCooldown' is still true..., map did not set correctly the objectives");
@@ -1673,6 +1682,7 @@ public void OnObjectiveComplete(Event event, const char[] name, bool dontBroadca
     }
     gv_ObjectiveInCooldown = true;
     CreateTimer(gv_ObjectiveCooldown, Timer_ObjectiveStart);
+    gv_CompletedObjectiveIds.Push(objectiveId);
 
     char objectiveName[32];
     event.GetString("name", objectiveName, sizeof(objectiveName));
@@ -1726,6 +1736,7 @@ public void OnObjectivePracticeEnded(Event event, const char[] name, bool dontBr
     PrintToServer("[SourceRank-OnObjectivePracticeEnded] Practice ended");
 
     gv_ObjectivesCompleted = 0;
+    gv_CompletedObjectiveIds.Clear();
 
     int onlinePlayers[MAXPLAYERS];
     GetOnlinePlayers(onlinePlayers, sizeof(onlinePlayers));
@@ -1744,6 +1755,7 @@ public void OnObjectiveRoundStart(Event event, const char[] name, bool dontBroad
 {
     PrintToServer("[SourceRank-OnObjectiveRoundStart] Round start");
     gv_ObjectivesCompleted = 0;
+    gv_CompletedObjectiveIds.Clear();
 }
 
 public void OnObjectiveExtractionComplete(Event event, const char[] name, bool dontBroadcast)
