@@ -7,7 +7,7 @@ public Plugin myinfo =
     author      = "LeansBoboDev",
     description = "Player rank system",
     version     = "2.5",
-    url         = "https://github.com/LeansBoboDev/source_rank"
+    url         = "https://github.com/Leans-SourceMod/source_rank"
 };
 
 float  gv_PlayersScores[MAXPLAYERS];
@@ -371,7 +371,7 @@ void ReadConfigs()
             SafeHook("survival_round_start", RoundStartSurvivalVersus, EventHookMode_Post, gvf_Hooked_SurvivalRoundStart);
             SafeHook("round_end", RoundEndSurvivalVersus, EventHookMode_Post, gvf_Hooked_RoundEndSurvival);
         }
-        else if (StrEqual(gv_Gamemode, "coop"))
+        else if (StrEqual(gv_Gamemode, "coop") || StrEqual(gv_Gamemode, "realism"))
         {
             SafeHook("map_transition", RoundEndCoop, EventHookMode_Post, gvf_Hooked_MapTransition);
             SafeHook("mission_lost", RoundEndLoseCoop, EventHookMode_Post, gvf_Hooked_MissionLost);
