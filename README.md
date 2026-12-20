@@ -52,6 +52,8 @@ Creates a ranking system that works across multiple servers.
 - > Score infected lose per gascan poured in scavenge [Left 4 Dead 2 Scavenge Only]
 - rankShowScoreMVP
 - > Show score MVP at round end
+- rankShowNegativeScoreMVP
+- > Show players with zero or negative score in the score MVP
 - rankShowInfectedKillsMVP
 - > Show infected kills MVP at round end [Left 4 Dead 2 Only]
 - rankPlayerScoreObjectiveComplete

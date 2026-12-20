@@ -68,6 +68,7 @@ bool   gv_ShouldDisplayRank       = true;
 bool   gv_ShouldAnnounceRankUp    = true;
 bool   gv_ShouldAnnounceRankDown  = true;
 bool   gv_ShowScoreMVP            = true;
+bool   gv_ShowNegativeScoreMVP    = true;
 bool   gv_ShowInfectedKillsMVP    = false;
 float  gv_RankChangeAnnounceDelay = 3.5;
 
@@ -105,6 +106,7 @@ ConVar gc_ShouldDisplayRank;
 ConVar gc_ShouldAnnounceRankUp;
 ConVar gc_ShouldAnnounceRankDown;
 ConVar gc_ShowScoreMVP;
+ConVar gc_ShowNegativeScoreMVP;
 ConVar gc_ShowInfectedKillsMVP;
 ConVar gc_RankChangeAnnounceDelay;
 
@@ -199,6 +201,9 @@ void   ReadVariables()
 
     gv_ShowScoreMVP = gc_ShowScoreMVP.BoolValue;
     PrintToServer("[SourceRank] Show score MVP: %b", gv_ShowScoreMVP);
+
+    gv_ShowNegativeScoreMVP = gc_ShowNegativeScoreMVP.BoolValue;
+    PrintToServer("[SourceRank] Show negative score MVP: %b", gv_ShowNegativeScoreMVP);
 
     gv_ShowInfectedKillsMVP = gc_ShowInfectedKillsMVP.BoolValue;
     PrintToServer("[SourceRank] Show infected kills MVP: %b", gv_ShowInfectedKillsMVP);
@@ -744,6 +749,16 @@ public void OnPluginStart()
         true,
         1.0);
 
+    gc_ShowNegativeScoreMVP = CreateConVar(
+        "rankShowNegativeScoreMVP",
+        "1",
+        "Show players with zero or negative score in the score MVP",
+        FCVAR_NONE,
+        true,
+        0.0,
+        true,
+        1.0);
+
     gc_ShowInfectedKillsMVP = CreateConVar(
         "rankShowInfectedKillsMVP",
         "0",
@@ -1017,12 +1032,16 @@ public void RoundEndVersus(Event event, const char[] name, bool dontBroadcast)
         if (team == winner)
         {
             gv_PlayersScores[client] += gv_PlayerScoreEarnOnRoundWin;
+            if (gv_ShowRankEarning[client])
+                PrintToChat(client, "[SourceRank] +%.2f MMR (Round Win)", gv_PlayerScoreEarnOnRoundWin);
 
             if (gv_ShouldDebug)
                 PrintToServer("[SourceRank] [RoundEndVersus] %d Earned: %f for winning", client, gv_PlayerScoreEarnOnRoundWin);
         }
         else {
             gv_PlayersScores[client] -= gv_PlayerScoreLoseOnRoundLose;
+            if (gv_ShowRankEarning[client])
+                PrintToChat(client, "[SourceRank] -%.2f MMR (Round Lose)", gv_PlayerScoreLoseOnRoundLose);
             if (gv_ShouldDebug)
                 PrintToServer("[SourceRank] [RoundEndVersus] %d Losed: %f for losing", client, gv_PlayerScoreLoseOnRoundLose);
         }
@@ -1194,6 +1213,8 @@ public void RoundEndScavenge(Event event, const char[] name, bool dontBroadcast)
         if (team == winner)
         {
             gv_PlayersScores[client] += gv_PlayerScoreEarnOnRoundWin;
+            if (gv_ShowRankEarning[client])
+                PrintToChat(client, "[SourceRank] +%.2f MMR (Round Win)", gv_PlayerScoreEarnOnRoundWin);
 
             if (gv_ShouldDebug)
                 PrintToServer("[SourceRank] [RoundEndScavenge] %d earned: %f for winning", client, gv_PlayerScoreEarnOnRoundWin);
@@ -1201,6 +1222,8 @@ public void RoundEndScavenge(Event event, const char[] name, bool dontBroadcast)
         else
         {
             gv_PlayersScores[client] -= gv_PlayerScoreLoseOnRoundLose;
+            if (gv_ShowRankEarning[client])
+                PrintToChat(client, "[SourceRank] -%.2f MMR (Round Lose)", gv_PlayerScoreLoseOnRoundLose);
 
             if (gv_ShouldDebug)
                 PrintToServer("[SourceRank] [RoundEndScavenge] %d lost: %f for losing", client, gv_PlayerScoreLoseOnRoundLose);
@@ -1271,6 +1294,9 @@ public void RoundEndCoop(Event event, const char[] name, bool dontBroadcast)
 
         gv_PlayersScores[client] += gv_PlayerScoreEarnOnRoundWin;
 
+        if (gv_ShowRankEarning[client])
+            PrintToChat(client, "[SourceRank] +%.2f MMR (Round Win)", gv_PlayerScoreEarnOnRoundWin);
+
         if (gv_ShouldDebug)
             PrintToServer("[SourceRank] [RoundEndCoop] %d Earned: %f for winning", client, gv_PlayerScoreEarnOnRoundWin);
         PrintToServer("[SourceRank] Player: %d, score: %f", client, gv_PlayersScores[client]);
@@ -1304,6 +1330,10 @@ public void RoundEndLoseCoop(Event event, const char[] name, bool dontBroadcast)
         if (!IsValidClient(client)) continue;
 
         gv_PlayersScores[client] -= gv_PlayerScoreLoseOnRoundLose;
+
+        if (gv_ShowRankEarning[client])
+            PrintToChat(client, "[SourceRank] -%.2f MMR (Round Lose)", gv_PlayerScoreLoseOnRoundLose);
+
         if (gv_ShouldDebug)
             PrintToServer("[SourceRank] [RoundEndCoop] %d Losed: %f for losing", client, gv_PlayerScoreLoseOnRoundLose);
         PrintToServer("[SourceRank] Player: %d, score: %f", client, gv_PlayersScores[client]);
@@ -1994,13 +2024,13 @@ stock void ShowMVPsAndUploadMMR()
         UploadMMR(client, gv_PlayersScores[client]);
     }
 
-    if (gv_ShowScoreMVP && IsValidClient(survivorsMVP[0]) && gv_PlayersScores[survivorsMVP[0]] > 0.0)
+    if (gv_ShowScoreMVP && IsValidClient(survivorsMVP[0]) && (gv_ShowNegativeScoreMVP || gv_PlayersScores[survivorsMVP[0]] > 0.0))
     {
         PrintToChatAll("MVP:");
         for (int i = 0; i < MVP_COUNT; i++)
         {
             int client = survivorsMVP[i];
-            if (IsValidClient(client) && gv_PlayersScores[client] > 0.0)
+            if (IsValidClient(client) && (gv_ShowNegativeScoreMVP || gv_PlayersScores[client] > 0.0))
             {
                 char clientUsername[128];
                 GetClientName(client, clientUsername, sizeof(clientUsername));
@@ -2283,7 +2313,12 @@ stock void UploadMMR_Callback(
     if (!IsValidClient(client)) return;
 
     if (gv_ShowRankEarning[client])
-        PrintToChat(client, "[SourceRank] Received: %d MMR", mmr);
+    {
+        if (mmr >= 0)
+            PrintToChat(client, "[SourceRank] Received: +%d MMR", mmr);
+        else
+            PrintToChat(client, "[SourceRank] Lost: %d MMR", mmr);
+    }
 
     int steamid = GetSteamAccountID(client);
     if (steamid == 0) return;
